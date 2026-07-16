@@ -1,0 +1,407 @@
+
+
+
+npx @react-native-community/cli init PharmacyApp --template react-native-template-typescript
+cd PharmacyApp
+```
+
+## 2. Install the navigation libraries
+```bash
+npm install @react-navigation/native @react-navigation/drawer
+npm install react-native-screens react-native-safe-area-context
+npm install react-native-gesture-handler react-native-reanimated
+```
+
+
+
+```bash
+cd ios && pod install && cd ..
+
+
+
+npx react-native run-ios
+```
+(Requires a Mac with Xcode. Or open `ios/PharmacyApp.xcworkspace` in
+Xcode and press ▶.)
+
+## Demo login
+- Company Code: exactly 6 characters, e.g. `CMP001`
+- Username: a valid email, e.g. `gov@gmail.com`
+- Password: anything, e.g. `123456`
+
+
+src 
+
+
+
+
+
+navigation
+
+DrawerNavigator.tsx 
+
+
+
+import React from 'react';
+import {View, Text, Alert, StyleSheet} from 'react-native';
+import {createDrawerNavigator, DrawerContentScrollView, DrawerItemList, DrawerItem} from '@react-navigation/drawer';
+import HomeScreen from '../screens/HomeScreen';
+import PlaceholderScreen from '../screens/PlaceholderScreen';
+import {LoggedInUser} from '../screens/LoginScreen';
+
+const Drawer = createDrawerNavigator();
+
+interface Props {
+  user: LoggedInUser;
+  onLogout: () => void;
+}
+
+// Custom drawer content: rep header (name, company code, avatar) + active-item
+// highlight (via drawerActiveTintColor below) + Logout with confirmation.
+const CustomDrawerContent = (props: any) => {
+  const {user, onLogout} = props;
+  const confirmLogout = () =>
+    Alert.alert('Logout', 'Are you sure you want to log out?', [
+      {text: 'Cancel', style: 'cancel'},
+      {text: 'Logout', style: 'destructive', onPress: onLogout},
+    ]);
+
+  return (
+    <DrawerContentScrollView {...props}>
+      <View style={s.header}>
+        <View style={s.avatar}>
+          <Text style={s.avatarText}>{user.username.charAt(0).toUpperCase()}</Text>
+        </View>
+        <Text style={s.name}>{user.username}</Text>
+        <Text style={s.company}>Company Code: {user.companyCode}</Text>
+      </View>
+      <DrawerItemList {...props} />
+      <DrawerItem label="Logout" labelStyle={{color: '#E53935', fontWeight: '700'}} onPress={confirmLogout} />
+    </DrawerContentScrollView>
+  );
+};
+
+const DrawerNavigator = ({user, onLogout}: Props) => (
+  <Drawer.Navigator
+    drawerContent={props => <CustomDrawerContent {...props} user={user} onLogout={onLogout} />}
+    screenOptions={{
+      headerShown: true,
+      headerStyle: {backgroundColor: '#1976D2'},
+      headerTintColor: '#fff',
+      swipeEdgeWidth: 40, // drawer only opens on swipe starting near the left edge
+      drawerActiveTintColor: '#1976D2',
+      drawerActiveBackgroundColor: '#E3F2FD',
+    }}>
+    <Drawer.Screen name="Home" options={{title: 'Pharmacy App'}}>
+      {() => <HomeScreen user={user} />}
+    </Drawer.Screen>
+    <Drawer.Screen name="Medicine Catalog">
+      {() => <PlaceholderScreen title="Medicine Catalog" />}
+    </Drawer.Screen>
+    <Drawer.Screen name="Orders">
+      {() => <PlaceholderScreen title="Orders" />}
+    </Drawer.Screen>
+    <Drawer.Screen name="Profile">
+      {() => <PlaceholderScreen title="Profile" />}
+    </Drawer.Screen>
+    <Drawer.Screen name="Settings">
+      {() => <PlaceholderScreen title="Settings" />}
+    </Drawer.Screen>
+  </Drawer.Navigator>
+);
+
+export default DrawerNavigator;
+
+const s = StyleSheet.create({
+  header: {backgroundColor: '#1976D2', paddingVertical: 28, alignItems: 'center', marginBottom: 10},
+  avatar: {width: 70, height: 70, borderRadius: 35, backgroundColor: '#fff', justifyContent: 'center', alignItems: 'center'},
+  avatarText: {fontSize: 26, fontWeight: '700', color: '#1976D2'},
+  name: {marginTop: 10, color: '#fff', fontSize: 17, fontWeight: '700'},
+  company: {color: '#fff', marginTop: 3, fontSize: 12},
+});
+
+
+
+
+screens 
+
+HomeScrren.tsx
+
+
+import React from 'react';
+import {View, Text, StyleSheet} from 'react-native';
+import {LoggedInUser} from './LoginScreen';
+
+const HomeScreen = ({user}: {user: LoggedInUser}) => (
+  <View style={s.container}>
+    <Text style={s.title}>Welcome, {user.username}</Text>
+    <Text style={s.text}>Company Code: {user.companyCode}</Text>
+    <Text style={s.hint}>Tap the menu icon (top-left) or swipe from the left edge to navigate.</Text>
+  </View>
+);
+
+export default HomeScreen;
+
+const s = StyleSheet.create({
+  container: {flex: 1, backgroundColor: '#F5F5F5', padding: 24, paddingTop: 40},
+  title: {fontSize: 22, fontWeight: '700', color: '#1976D2', marginBottom: 10},
+  text: {fontSize: 15, color: '#555', marginBottom: 4},
+  hint: {marginTop: 20, color: '#888', fontSize: 13},
+});
+
+
+
+LoginScreen.tsx
+
+import React, {useState} from 'react';
+import {View, Text, TextInput, TouchableOpacity, StyleSheet} from 'react-native';
+
+const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+export interface LoggedInUser {
+  companyCode: string;
+  username: string;
+}
+
+interface Props {
+  onLogin: (user: LoggedInUser) => void;
+}
+
+const LoginScreen = ({onLogin}: Props) => {
+  const [companyCode, setCompanyCode] = useState('');
+  const [username, setUsername] = useState('');
+  const [password, setPassword] = useState('');
+  const [error, setError] = useState('');
+
+  const handleLogin = () => {
+    if (!companyCode.trim() || !username.trim() || !password.trim()) {
+      setError('All fields are required');
+      return;
+    }
+    if (companyCode.trim().length !== 6) {
+      setError('Company Code must be 6 characters');
+      return;
+    }
+    if (!emailRegex.test(username)) {
+      setError('Enter a valid email');
+      return;
+    }
+    setError('');
+    onLogin({companyCode: companyCode.trim(), username: username.trim()});
+  };
+
+  return (
+    <View style={s.container}>
+      <View style={s.logo}>
+        <Text style={s.logoText}>Rx</Text>
+      </View>
+      <Text style={s.title}>Pharmacist Login</Text>
+      <Text style={s.subtitle}>Sign in to continue</Text>
+
+      <Text style={s.label}>Company Code</Text>
+      <TextInput
+        style={s.input}
+        placeholder="e.g. CMP001"
+        value={companyCode}
+        onChangeText={setCompanyCode}
+        autoCapitalize="none"
+      />
+
+      <Text style={s.label}>Username</Text>
+      <TextInput
+        style={s.input}
+        placeholder="e.g. pharmacist@test.com"
+        value={username}
+        onChangeText={setUsername}
+        keyboardType="email-address"
+        autoCapitalize="none"
+      />
+
+      <Text style={s.label}>Password</Text>
+      <TextInput
+        style={s.input}
+        placeholder="Password"
+        value={password}
+        onChangeText={setPassword}
+        secureTextEntry
+      />
+
+      {!!error && <Text style={s.error}>{error}</Text>}
+
+      <TouchableOpacity style={s.button} onPress={handleLogin}>
+        <Text style={s.buttonText}>LOG IN</Text>
+      </TouchableOpacity>
+
+      <Text style={s.hint}>Demo: CMP001 / gov@gmail.com / 123456</Text>
+    </View>
+  );
+};
+
+export default LoginScreen;
+
+const s = StyleSheet.create({
+  container: {flex: 1, backgroundColor: '#F5F5F5', padding: 24, justifyContent: 'center'},
+  logo: {width: 80, height: 80, borderRadius: 40, borderWidth: 2, borderColor: '#1976D2', alignSelf: 'center', justifyContent: 'center', alignItems: 'center', marginBottom: 10},
+  logoText: {fontSize: 26, fontWeight: '700', color: '#1976D2'},
+  title: {fontSize: 24, fontWeight: '700', textAlign: 'center', color: '#1976D2'},
+  subtitle: {textAlign: 'center', color: '#757575', marginBottom: 25},
+  label: {fontWeight: '600', marginBottom: 6, marginTop: 12},
+  input: {borderWidth: 1, borderColor: '#D9D9D9', borderRadius: 10, height: 48, paddingHorizontal: 14, backgroundColor: '#fff'},
+  error: {color: '#E53935', marginTop: 12, textAlign: 'center'},
+  button: {backgroundColor: '#1976D2', height: 50, borderRadius: 10, justifyContent: 'center', alignItems: 'center', marginTop: 20},
+  buttonText: {color: '#fff', fontWeight: '700', fontSize: 16},
+  hint: {textAlign: 'center', color: '#999', marginTop: 16, fontSize: 12},
+});
+
+
+
+placeholderscreen.tsx
+
+import React from 'react';
+import {View, Text, StyleSheet} from 'react-native';
+
+const PlaceholderScreen = ({title}: {title: string}) => (
+  <View style={s.container}>
+    <Text style={s.text}>Welcome {title} Screen</Text>
+  </View>
+);
+
+export default PlaceholderScreen;
+
+const s = StyleSheet.create({
+  container: {flex: 1, backgroundColor: '#F5F5F5', justifyContent: 'center', alignItems: 'center'},
+  text: {fontSize: 18, fontWeight: '600', color: '#1976D2'},
+});
+
+
+app.tsx
+
+
+
+import React, {useState} from 'react';
+import {NavigationContainer} from '@react-navigation/native';
+import LoginScreen, {LoggedInUser} from './src/screens/LoginScreen';
+import DrawerNavigator from './src/navigation/DrawerNavigator';
+
+const App = () => {
+  const [user, setUser] = useState<LoggedInUser | null>(null);
+
+  return (
+    <NavigationContainer>
+      {user ? (
+        <DrawerNavigator user={user} onLogout={() => setUser(null)} />
+      ) : (
+        <LoginScreen onLogin={setUser} />
+      )}
+    </NavigationContainer>
+  );
+};
+
+export default App;
+
+
+app.json
+
+{
+  "name": "PharmacyApp",
+  "displayName": "Pharmacy App"
+}
+
+babel
+
+module.exports = {
+  presets: ['module:@react-native/babel-preset'],
+  plugins: ['react-native-reanimated/plugin'], // must stay last in the list
+};
+
+
+index
+
+import 'react-native-gesture-handler'; // must be the very first import
+import {AppRegistry} from 'react-native';
+import App from './App';
+import {name as appName} from './app.json';
+
+AppRegistry.registerComponent(appName, () => App);
+
+
+# Pharmacy App (React Native CLI — bare workflow, TypeScript)
+
+This zip has only the source files. A bare RN CLI project needs native
+`android/` and `ios/` folders, which are only generated by running the
+CLI init command below — copy these files into that generated project.
+
+## 1. Scaffold a new bare project
+```bash
+npx @react-native-community/cli init PharmacyApp --template react-native-template-typescript
+cd PharmacyApp
+```
+
+## 2. Install the navigation libraries
+```bash
+npm install @react-navigation/native @react-navigation/drawer
+npm install react-native-screens react-native-safe-area-context
+npm install react-native-gesture-handler react-native-reanimated
+```
+
+## 3. Copy in this bundle's files (overwrite the generated ones)
+Copy `App.tsx`, `index.js`, `babel.config.js`, `app.json`, `tsconfig.json`,
+and the whole `src/` folder from this zip into your `PharmacyApp` folder.
+
+## 4. iOS native setup (Mac only)
+```bash
+cd ios && pod install && cd ..
+```
+
+## 5. Run
+
+### Android
+```bash
+npx react-native run-android
+```
+
+### iOS
+```bash
+npx react-native run-ios
+```
+(Requires a Mac with Xcode. Or open `ios/PharmacyApp.xcworkspace` in
+Xcode and press ▶.)
+
+## Demo login
+- Company Code: exactly 6 characters, e.g. `CMP001`
+- Username: a valid email, e.g. `gov@gmail.com`
+- Password: anything, e.g. `123456`
+
+## How it works
+- **Login** (`src/screens/LoginScreen.tsx`) — validates all 3 fields
+  (required, Company Code = 6 characters, Username = email format,
+  Password masked). On success it calls `onLogin(user)`, passing the
+  entered Company Code + Username up — no context, no API call.
+- **App.tsx** — one `useState<LoggedInUser | null>`. `null` → shows
+  Login. Set → shows the Drawer, and that same user object is passed
+  down as a prop so **Home** can display who is logged in.
+- **Drawer** (`src/navigation/DrawerNavigator.tsx`) — Home (shows the
+  logged-in user), Medicine Catalog, Orders, Profile, Settings — the
+  last four are all the same reusable "Welcome ___ Screen" placeholder.
+  Hamburger icon + left-edge swipe-to-open are built into
+  `@react-navigation/drawer` by default. The custom drawer header shows
+  an avatar initial, username, and company code. A **Logout** row sits
+  below the normal items — tapping it confirms, then calls `onLogout()`
+  to clear the user and return to Login.
+
+## Structure
+```
+index.js                          gesture-handler import + entry point
+App.tsx                            holds logged-in user state
+babel.config.js
+src/
+  screens/
+    LoginScreen.tsx                validation + LoggedInUser type
+    HomeScreen.tsx                 shows who is logged in
+    PlaceholderScreen.tsx          reusable "Welcome X Screen"
+  navigation/
+    DrawerNavigator.tsx            drawer, custom header, Logout item
+```
+
+
+
